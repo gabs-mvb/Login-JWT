@@ -1,69 +1,45 @@
 package example.login.jwt.domain.usuario.dto;
 
 import example.login.jwt.domain.usuario.Usuario;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import example.login.jwt.utils.enums.StatusEnum;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
+import java.util.List;
 
 public class UsuarioDetalhesDto implements UserDetails {
-    @NotBlank(message = "Nome Inválido")
-    @Size(min = 3, message = "Minimo 3 caracteres")
-    private String nome;
-
-    @NotBlank(message = "Email Inválido")
-    @Email(message = "Email Inválido")
-    private String email;
-
-    @NotBlank(message = "Senha Inválida")
-    @Size(min = 8, message = ("Minimo 3 caracteres"))
-    private String senha;
+    private final int id;
+    private final String nome;
+    private final String email;
+    private final String senha;
+    private final boolean ativo;
+    private final List<GrantedAuthority> authorities;
 
     public UsuarioDetalhesDto(Usuario usuario) {
+        this.id = usuario.getId();
         this.nome = usuario.getNome();
         this.email = usuario.getEmail();
         this.senha = usuario.getSenha();
+        this.ativo = usuario.getStatusUsuario() == StatusEnum.ATIVO;
+        this.authorities = List.of(new SimpleGrantedAuthority("ROLE_" + usuario.getPermissao().name()));
     }
 
-    public String getNome(){
-        return nome;
-    }
-
+    public int getId() { return id; }
+    public String getNome() { return nome; }
     @Override
-    public Collection<? extends GrantedAuthority> getAuthorities() {
-        return null;
-    }
-
+    public Collection<? extends GrantedAuthority> getAuthorities() { return authorities; }
     @Override
-    public String getPassword() {
-        return senha;
-    }
-
+    public String getPassword() { return senha; }
     @Override
-    public String getUsername() {
-        return email;
-    }
-
+    public String getUsername() { return email; }
     @Override
-    public boolean isAccountNonExpired() {
-        return false;
-    }
-
+    public boolean isAccountNonExpired() { return true; }
     @Override
-    public boolean isAccountNonLocked() {
-        return false;
-    }
-
+    public boolean isAccountNonLocked() { return true; }
     @Override
-    public boolean isCredentialsNonExpired() {
-        return false;
-    }
-
+    public boolean isCredentialsNonExpired() { return true; }
     @Override
-    public boolean isEnabled() {
-        return false;
-    }
+    public boolean isEnabled() { return ativo; }
 }

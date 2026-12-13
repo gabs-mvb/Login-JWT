@@ -1,69 +1,41 @@
 package example.login.jwt.service.usuario.configuration.security.jwt;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
-import org.springframework.beans.factory.annotation.Value;
+import example.login.jwt.domain.usuario.dto.UsuarioDetalhesDto;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.*;
+import org.springframework.stereotype.Service;
 
-import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
-import java.util.Date;
-import java.util.function.Function;
-import java.util.stream.Collectors;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 
+@Service
 public class GerenciadorTokenJwt {
+    private final JwtEncoder encoder;
+    private final JwtProperties properties;
+    private final Clock clock;
 
-    @Value("${jwt.secret}")
-    private String secret;
-
-    @Value("${jwt.validity}")
-    private long jwtTokenValidity;
-
-
-    public String getUsernameFromToken(String token) {
-        return getClaimForToken(token, Claims::getSubject);
+    public GerenciadorTokenJwt(JwtEncoder encoder, JwtProperties properties, Clock clock) {
+        this.encoder = encoder;
+        this.properties = properties;
+        this.clock = clock;
     }
 
-    public Date getExpirationDateFromToken(String token) {
-        return getClaimForToken(token, Claims::getExpiration);
-    }
-
-    public String generateToken(final Authentication authentication) {
-        //Para verificações de permissões
-        final String authorities = authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority).collect(Collectors.joining(","));
-
-        return Jwts.builder().setSubject(authentication.getName())
-                .signWith(parseSecret()).setIssuedAt(new Date(System.currentTimeMillis()))
-                .setExpiration(new Date(System.currentTimeMillis() + jwtTokenValidity * 1_000)).compact();
-    }
-
-    public <T> T getClaimForToken(String token, Function<Claims, T> claimsResolver) {
-        Claims claims = getAllClaimsFromToken(token);
-        return claimsResolver.apply(claims);
-    }
-
-    public boolean validadeToken(String token, UserDetails userDetails) {
-        String username = getUsernameFromToken(token);
-        return (username.equals(userDetails.getUsername()) && !isTokenExpired(token));
-    }
-
-    public boolean isTokenExpired(String token){
-        Date expirationDate = getExpirationDateFromToken(token);
-        return expirationDate.before(new Date(System.currentTimeMillis()));
-    }
-
-    private Claims getAllClaimsFromToken(String token){
-        return Jwts.parserBuilder()
-                .setSigningKey(parseSecret())
-                .build()
-                .parseClaimsJws(token).getBody();
-    }
-
-    private SecretKey parseSecret(){
-        return Keys.hmacShaKeyFor(this.secret.getBytes(StandardCharsets.UTF_8));
+    public String generateToken(Authentication authentication) {
+        UsuarioDetalhesDto usuario = (UsuarioDetalhesDto) authentication.getPrincipal();
+        Instant now = clock.instant();
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(properties.issuer())
+                .subject(Integer.toString(usuario.getId()))
+                .audience(List.of(properties.audience()))
+                .issuedAt(now)
+                .notBefore(now)
+                .expiresAt(now.plus(properties.ttl()))
+                .id(UUID.randomUUID().toString())
+                .build();
+        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).type("JWT").build();
+        return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 }
